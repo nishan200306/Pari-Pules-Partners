@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pari Pulse Partner Dashboard</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- Parse SDK -->
+    <script src="https://npmcdn.com/parse/dist/parse.min.js"></script>
+    <style>
+        html, body { margin: 0; padding: 0; height: 100%; font-family: 'Roboto', sans-serif; background-color: #f0f2f5; }
+        #login-page { display: none; align-items: center; justify-content: center; height: 100%; background-color: #5847d4; padding: 20px; box-sizing: border-box; }
+        .login-container { max-width: 400px; width: 100%; padding: 40px 30px; background-color: #fff; border-radius: 8px; box-shadow: 0 5px 15px rgba(0,0,0,0.2); }
+        .login-container .logo { text-align: center; margin-bottom: 25px; line-height: 1.2; }
+        .login-container .brand { font-weight: 700; font-size: 24px; letter-spacing: 1px; }
+        .login-container .tagline { font-size: 16px; color: #6c757d; }
+        .login-form-group { margin-bottom: 20px; }
+        .login-form-group input { width: 100%; padding: 14px; border: 1px solid #ced4da; border-radius: 5px; box-sizing: border-box; font-size: 16px; }
+        .login-btn { width: 100%; padding: 15px; background-color: #ef4136; color: #fff; border: none; border-radius: 5px; font-size: 16px; font-weight: 500; cursor: pointer; }
+        .error-message { color: #dc3545; font-size: 14px; text-align: center; margin-top: 15px; display: none; }
+        #dashboard-container { display: none; height: 100%; }
+        .page-container { max-width: 450px; margin: 0 auto; background-color: #fff; box-shadow: 0 0 10px rgba(0,0,0,0.1); height: 100%; overflow-y: auto; position: relative; }
+        .header { background-color: #5847d4; color: #fff; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; }
+        .header .logo { font-size: 14px; line-height: 1.2; }
+        .header .logo .brand { font-weight: 700; font-size: 18px; letter-spacing: 1px; }
+        .page-content { display: none; height: 100%; }
+        .page-content.active { display: flex; flex-direction: column; }
+        #dashboard-page .header-icons { display: flex; align-items: center; font-size: 24px; }
+        #dashboard-page .header-icons .fa-user-circle { margin-right: 20px; cursor: pointer; }
+        #dashboard-page .header-icons .fa-bars { cursor: pointer; }
+        .main-content-area { flex-grow: 1; padding: 20px 15px; background-color: #f0f2f5; }
+        #dashboard-page .main-content-area { display: flex; flex-direction: column; }
+        .stat-card { background-color: #fff; border-radius: 5px; margin-bottom: 15px; padding: 20px; text-align: center; border-top: 4px solid; box-shadow: 0 1px 3px rgba(0,0,0,0.05); position: relative; overflow: hidden; }
+        .stat-card::after { font-family: "Font Awesome 5 Free"; font-weight: 900; position: absolute; right: 15px; top: 50%; transform: translateY(-50%); font-size: 70px; color: #f0f2f5; z-index: 1; }
+        .stat-card.available { border-color: #ced4da; } .stat-card.yesterday { border-color: #ef4136; } .stat-card.current-month { border-color: #ef4136; } .stat-card.total { border-color: #ef4136; }
+        .stat-card.available::after { content: "\f555"; } .stat-card.yesterday::after { content: "\f0e7"; } .stat-card.current-month::after { content: "\f201"; } .stat-card.total::after { content: "\f058"; }
+        .stat-amount { font-size: 32px; font-weight: 500; margin-bottom: 10px; position: relative; z-index: 2; }
+        .stat-label { font-size: 12px; font-weight: 500; text-transform: uppercase; color: #6c757d; display: flex; justify-content: center; align-items: center; gap: 8px; position: relative; z-index: 2; }
+        .stat-card.available .stat-amount { color: #6c757d; } .stat-card.yesterday .stat-amount { color: #ef4136; } .stat-card.current-month .stat-amount { color: #ef4136; } .stat-card.total .stat-amount { color: #ef4136; }
+        .stat-label .icon { font-size: 16px; } .stat-card.yesterday .stat-label .icon { color: #ef4136; } .stat-card.current-month .stat-label .icon { color: #ef4136; } .stat-card.total .stat-label .icon { color: #ef4136; }
+        .refresh-button { display: block; width: 100%; padding: 15px; background-color: #ef4136; color: #fff; border: none; border-radius: 5px; font-size: 14px; font-weight: 500; text-transform: uppercase; cursor: pointer; text-align: center; text-decoration: none; box-sizing: border-box; margin-top: auto; }
+        .overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0, 0, 0, 0.5); z-index: 999; display: none; }
+        .overlay.show { display: block; }
+        .side-menu { position: fixed; top: 0; left: 0; width: 280px; height: 100%; background-color: #5847d4; z-index: 1000; transform: translateX(-100%); transition: transform 0.3s ease-in-out; display: flex; flex-direction: column; }
+        .side-menu.open { transform: translateX(0); }
+        .menu-header { display: flex; justify-content: space-between; align-items: center; padding: 15px 20px; color: #fff; border-bottom: 1px solid #403399; }
+        .menu-header .fa-times { font-size: 28px; cursor: pointer; }
+        .menu-nav-main { padding: 15px 0; flex-grow: 1;}
+        .menu-nav-logout { padding: 15px 0; }
+        .menu-section-title { padding: 10px 20px; color: #8a9eb2; font-size: 12px; text-transform: uppercase; font-weight: 500; }
+        .side-menu ul { list-style: none; padding: 0; margin: 0; }
+        .side-menu ul li a { display: flex; align-items: center; padding: 15px 20px; color: #fff; text-decoration: none; font-size: 16px; transition: background-color 0.2s; cursor: pointer; }
+        .side-menu ul li a:hover, .side-menu ul li a.active-link { background-color: #ef4136; }
+        .side-menu ul li a i { width: 25px; font-size: 18px; margin-right: 15px; text-align: center; }
+        #logout-link { border-top: 1px solid #403399; }
+        .sub-page-header .header-title { font-weight: 500; font-size: 18px; }
+        .sub-page-header .back-link { color: #fff; text-decoration: none; font-size: 22px; cursor: pointer;}
+        .form-group { margin-bottom: 20px; }
+        .form-group label { display: block; margin-bottom: 8px; font-weight: 500; color: #495057; }
+        .form-group input { width: 100%; padding: 12px; border: 1px solid #ced4da; border-radius: 4px; box-sizing: border-box; font-size: 16px; }
+        .form-group input:disabled { background-color: #e9ecef; cursor: not-allowed; color: #495057; border-color: #ced4da;}
+        .edit-notice { font-size: 14px; color: #6c757d; margin-top: 15px; }
+        .summary-table { width: 100%; border-collapse: collapse; background-color: #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.1); border-radius: 5px; overflow: hidden; }
+        .summary-table td { padding: 14px 12px; border: 1px solid #eeeeee; font-size: 15px; }
+        .summary-table tr td:first-child { background-color: #f8f9fa; font-weight: 500; color: #495057; }
+        .summary-table tr td:last-child { text-align: right; font-weight: 500; color: #212529; }
+        #profile-page .main-content-area { background-color: #fff; }
+        .user-display { padding: 10px 15px; background-color: #f8f9fa; border-bottom: 1px solid #dee2e6; margin: -20px -15px 20px -15px; font-weight: bold; }
+        .user-display span { color: #ef4136; }
+        .payment-form { padding: 20px; background: #fff; border-radius: 5px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        .payment-form button { width: 100%; padding: 15px; background-color: #ef4136; color: #fff; border: none; border-radius: 5px; font-size: 14px; font-weight: 500; text-transform: uppercase; cursor: pointer; }
+        .payment-error-message { color: #dc3545; font-size: 14px; text-align: center; margin-top: 15px; display: none; }
+        #commission-page .main-content-area, #promo-codes-page .main-content-area { background-color: #fff; padding: 10px; }
+        .commission-table, .promo-code-table { width: 100%; border-collapse: collapse; font-size: 14px; color: #333; }
+        .commission-table thead th, .promo-code-table thead th { background-color: #403399; color: white; padding: 12px 10px; text-align: left; font-weight: 500; }
+        .commission-table tbody tr, .promo-code-table tbody tr { border-bottom: 1px solid #e0e0e0; }
+        .commission-table tbody td, .promo-code-table tbody td { padding: 12px 10px; vertical-align: middle; }
+        .commission-main-row td:first-child { width: 40px; text-align: center; }
+        .toggle-btn { height: 20px; width: 20px; background-color: #6c757d; color: white; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font-size: 16px; line-height: 20px; }
+        .toggle-btn.expanded { background-color: #7b2cbf; }
+        .details-row { display: none; }
+        .details-row.expanded { display: table-row; }
+        .details-content { background-color: #f8f9fa; padding: 15px; }
+        .details-content table { width: 100%; }
+        .details-content td { padding: 8px 0; border: none; }
+        .details-content td:first-child { font-weight: 500; color: #6c757d; width: 40%; }
+        .description-text { white-space: pre-line; line-height: 1.6; }
+        .copy-icon { cursor: pointer; color: #ef4136; margin-left: 15px; font-size: 16px; }
+        #toast-message { visibility: hidden; min-width: 250px; background-color: #d1ecf1; color: #0c5460; text-align: center; border-radius: 5px; padding: 16px; position: fixed; z-index: 1001; left: 50%; transform: translateX(-50%); bottom: 30px; font-size: 17px; opacity: 0; transition: visibility 0s, opacity 0.5s linear; }
+        #toast-message.show { visibility: visible; opacity: 1; }
+        .summary-table tr td.negative-value { color: #dc3545; }
+        
+        /* New styles for Pari Pulse Logo */
+        .brand {
+            color: #ef4136; /* Sets 'Pari' color */
+        }
+        .login-container .brand .brand-alt-color {
+            color: #212529; /* Sets 'Pulse' color on light backgrounds */
+        }
+        .header .brand .brand-alt-color, .side-menu .brand .brand-alt-color {
+            color: #fff; /* Sets 'Pulse' color on dark backgrounds */
+        }
+    </style>
+</head>
+<body>
+    <div id="login-page"></div>
+    <div id="dashboard-container">
+        <div class="overlay" id="overlay"></div>
+        <div class="side-menu" id="side-menu"></div>
+        <div class="page-container">
+            <div id="toast-message"></div>
+            <div id="dashboard-page" class="page-content active"></div>
+            <div id="summary-page" class="page-content"></div>
+            <div id="payment-page" class="page-content"></div>
+            <div id="profile-page" class="page-content"></div>
+            <div id="commission-page" class="page-content"></div>
+            <div id="promo-codes-page" class="page-content"></div>
+        </div>
+    </div>
+    
+    <script>
+        /* 
+         * SECURITY WARNING: The current login method is highly insecure. 
+         * Passwords should never be stored or sent in plaintext.
+         * For a production application, use Parse.User.logIn() and store hashed passwords, 
+         * which is the standard and secure method provided by the Parse platform.
+        */
+        const APP_ID = "JcbmnFqsJrlJpCTG2yoO8LfmgaPWNJkITMDQQ1Rj";
+        const JS_KEY = "V9nyLXqEWh6AGuq5zHx81YkXRz3X4VwUwnVO3T56";
+        Parse.initialize(APP_ID, JS_KEY);
+        Parse.serverURL = 'https://parseapi.back4app.com';
+
+        const SESSION_KEY = 'paripulse_partner_session';
+        const PartnerAccount = Parse.Object.extend("PartnerAccount");
+        
+        function safeGetSession(key) { try { return sessionStorage.getItem(key); } catch (e) { return null; } }
+        function safeSetSession(key, value) { try { sessionStorage.setItem(key, value); } catch (e) { console.warn("Session Storage is not available."); } }
+        function safeRemoveSession(key) { try { sessionStorage.removeItem(key); } catch (e) {} }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const session = safeGetSession(SESSION_KEY);
+            populateStaticHTML(); 
+            if (session) {
+                document.getElementById('login-page').style.display = 'none';
+                document.getElementById('dashboard-container').style.display = 'block';
+                runDashboardLogic(JSON.parse(session).objectId);
+            } else {
+                document.getElementById('login-page').style.display = 'flex';
+                document.getElementById('dashboard-container').style.display = 'none';
+                runLoginLogic();
+            }
+        });
+        
+        function populateStaticHTML() {
+            document.getElementById('login-page').innerHTML = `<div class="login-container"><div class="logo"><span class="brand">Pari<span class="brand-alt-color">Pulse</span></span><br><span class="tagline">PARTNERS</span></div><form id="login-form"><div class="login-form-group"><input type="text" id="username" placeholder="Username (Aff ID)" required></div><div class="login-form-group"><input type="password" id="password" placeholder="Password" required></div><button type="submit" class="login-btn">Login</button><p class="error-message" id="error-message">Invalid username or password.</p></form></div>`;
+            document.getElementById('side-menu').innerHTML = `<div class="menu-nav-main"><div class="menu-header"><div class="logo"><span class="brand">Pari<span class="brand-alt-color">Pulse</span></span><br><span>PARTNERS</span></div><i class="fas fa-times" id="menu-close"></i></div><nav><div class="menu-section-title">Main Menu</div><ul><li><a id="main-page-link"><i class="fas fa-home"></i> Main page</a></li><li><a id="commission-link"><i class="fas fa-dollar-sign"></i> Commission structure</a></li><li><a id="payment-history-link"><i class="fas fa-money-bill-wave"></i> Payment history</a></li></ul><div class="menu-section-title">Marketing</div><ul><li><a id="promo-codes-link"><i class="fas fa-barcode"></i> Promo codes</a></li></ul><div class="menu-section-title">Reports</div><ul><li><a id="summary-link"><i class="fas fa-chart-bar"></i> Summary</a></li></ul></nav></div><div class="menu-nav-logout"><ul><li><a id="logout-link"><i class="fas fa-sign-out-alt"></i> Log out</a></li></ul></div>`;
+            document.getElementById('dashboard-page').innerHTML = `<header class="header"><div class="logo"><span class="brand">Pari<span class="brand-alt-color">Pulse</span></span><br><span>PARTNERS</span></div><div class="header-icons"><i class="fas fa-user-circle"></i><i class="fas fa-bars" id="menu-toggle"></i></div></header><main class="main-content-area"><div class="stat-card available"><div class="stat-amount">$0.00</div><div class="stat-label"><i class="fas fa-wallet icon"></i><span>Available to withdraw</span></div></div><div class="stat-card yesterday"><div class="stat-amount">$0.00</div><div class="stat-label"><i class="fas fa-bolt icon"></i><span>Yesterday</span></div></div><div class="stat-card current-month"><div class="stat-amount">$0.00</div><div class="stat-label"><i class="fas fa-chart-line icon"></i><span>Current Month</span></div></div><div class="stat-card total"><div class="stat-amount">$0.00</div><div class="stat-label"><i class="fas fa-check icon"></i><span>Total</span></div></div><a href="#" class="refresh-button" onclick="location.reload(); return false;"><i class="fas fa-sync-alt"></i> Refresh</a></main>`;
+            document.getElementById('summary-page').innerHTML = `<header class="header sub-page-header"><a class="back-link" data-target="dashboard-page"><i class="fas fa-arrow-left"></i></a><span class="header-title">Summary</span><div style="width: 22px;"></div></header><main class="main-content-area"><table class="summary-table"><tbody><tr><td>Currency</td><td>USD</td></tr><tr><td>Impressions</td><td id="summary-impressions">0</td></tr><tr><td>Clicks</td><td id="summary-clicks">0</td></tr><tr><td>Registrations</td><td id="summary-registrations">0</td></tr><tr><td>Registrations with deposits</td><td id="summary-reg-deposits">0</td></tr><tr><td>Profit</td><td id="summary-profit">0.00 $</td></tr><tr><td>RS</td><td>0.00 $</td></tr><tr><td>CPA</td><td>0.00 $</td></tr><tr><td>Commission</td><td id="summary-commission">0.00 $</td></tr></tbody></table></main>`;
+            document.getElementById('payment-page').innerHTML = `<header class="header sub-page-header"><a class="back-link" data-target="dashboard-page"><i class="fas fa-arrow-left"></i></a><span class="header-title">Payment History</span><div style="width: 22px;"></div></header><main class="main-content-area"><div class="payment-form"><div class="form-group"><label for="player-id">Pari Pulse Player ID</label><input type="text" id="player-id" placeholder="Enter Player ID"></div><button id="withdraw-button">Commission Withdraw</button><p class="payment-error-message" id="payment-error"></p></div></main>`;
+            document.getElementById('profile-page').innerHTML = `<header class="header sub-page-header"><a class="back-link" data-target="dashboard-page"><i class="fas fa-arrow-left"></i></a><span class="header-title">Profile</span><div style="width: 22px;"></div></header><main class="main-content-area"><div class="user-display">Aff ID: <span id="profile-aff-id"></span></div><div class="profile-form"><h3>Contact information</h3><div class="form-group"><label for="profile-first-name">First name *</label><input type="text" id="profile-first-name" disabled></div><div class="form-group"><label for="profile-last-name">Last name *</label><input type="text" id="profile-last-name" disabled></div><div class="form-group"><label for="profile-phone">Phone number</label><input type="text" id="profile-phone" disabled></div><div class="form-group"><label for="profile-email">Email</label><input type="email" id="profile-email" disabled></div><p class="edit-notice">to edit contact details, please contact your manager</p><div class="form-group"><label for="profile-country">Country</label><input type="text" id="profile-country" value="Sri Lanka" disabled></div><div class="form-group"><label for="profile-language">Notifications language</label><input type="text" id="profile-language" value="English" disabled></div></div></main>`;
+            document.getElementById('commission-page').innerHTML = `<header class="header sub-page-header"><a class="back-link" data-target="dashboard-page"><i class="fas fa-arrow-left"></i></a><span class="header-title">Commission Structure</span><div style="width: 22px;"></div></header><main class="main-content-area"><table class="commission-table"><thead><tr><th></th><th>Currency</th><th>Commission structure</th></tr></thead><tbody><tr class="commission-main-row"><td><span class="toggle-btn" id="toggle-commission-btn">+</span></td><td>USD</td><td>Revenue Share</td></tr><tr class="details-row" id="commission-details-row"><td colspan="3"><div class="details-content"><table><tbody><tr><td>Commission group name:</td><td>USD Default</td></tr><tr><td>Start date:</td><td id="commission-start-date"></td></tr><tr><td>Description:</td><td class="description-text" id="commission-description"></td></tr><tr><td>End date:</td><td></td></tr></tbody></table></div></td></tr></tbody></table></main>`;
+            document.getElementById('promo-codes-page').innerHTML = `<header class="header sub-page-header"><a class="back-link" data-target="dashboard-page"><i class="fas fa-arrow-left"></i></a><span class="header-title">Promo Codes</span><div style="width: 22px;"></div></header><main class="main-content-area"><table class="promo-code-table"><thead><tr><th>Promo Code</th><th></th></tr></thead><tbody id="promo-code-list"></tbody></table></main>`;
+        }
+
+        function runLoginLogic() {
+            const loginForm = document.getElementById('login-form');
+            if (!loginForm) return;
+
+            loginForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const username = document.getElementById('username').value.trim();
+                const password = document.getElementById('password').value;
+                const errorMsg = document.getElementById('error-message');
+                errorMsg.style.display = 'none';
+
+                const query = new Parse.Query(PartnerAccount);
+                query.equalTo("affId", username);
+                query.equalTo("password", password); // INSECURE! See warning at top of script.
+
+                try {
+                    const foundUser = await query.first();
+                    if (foundUser) {
+                        safeSetSession(SESSION_KEY, JSON.stringify({ objectId: foundUser.id }));
+                        window.location.reload();
+                    } else {
+                        errorMsg.style.display = 'block';
+                    }
+                } catch (error) {
+                    errorMsg.textContent = "An error occurred. Please try again.";
+                    errorMsg.style.display = 'block';
+                }
+            });
+        }
+        
+        function updateDashboardStats(user) {
+            const formatCurrency = (value) => `$${(value || 0).toFixed(2)}`;
+            const dashboardPage = document.getElementById('dashboard-page');
+            if (!dashboardPage) return;
+
+            const profit = user.profit || 0;
+            const commissionRate = user.commission || 0;
+            const commissionValue = profit * (commissionRate / 100);
+
+            dashboardPage.querySelector('.stat-card.available .stat-amount').textContent = formatCurrency(user.availableWithdrawal);
+            dashboardPage.querySelector('.stat-card.yesterday .stat-amount').textContent = formatCurrency(user.yesterdayEarnings);
+            dashboardPage.querySelector('.stat-card.current-month .stat-amount').textContent = formatCurrency(commissionValue);
+            dashboardPage.querySelector('.stat-card.total .stat-amount').textContent = formatCurrency(commissionValue);
+        }
+
+        async function runDashboardLogic(userObjectId) {
+            
+            let loggedInUser;
+            try {
+                const userObject = await new Parse.Query(PartnerAccount).get(userObjectId);
+                loggedInUser = { id: userObject.id, createdAt: userObject.createdAt, ...userObject.attributes };
+            } catch (error) {
+                handleLogout();
+                return;
+            }
+            
+            updateDashboardStats(loggedInUser);
+
+            function updateSummaryDisplay() {
+                const impressionsEl = document.getElementById('summary-impressions');
+                const clicksEl = document.getElementById('summary-clicks');
+                const profitEl = document.getElementById('summary-profit');
+                const commissionEl = document.getElementById('summary-commission');
+                const regEl = document.getElementById('summary-registrations');
+                const regDepEl = document.getElementById('summary-reg-deposits');
+
+                const profit = loggedInUser.profit || 0;
+                const commissionRate = loggedInUser.commission || 0;
+                const commissionValue = profit * (commissionRate / 100);
+
+                impressionsEl.textContent = loggedInUser.impressions || 0;
+                clicksEl.textContent = loggedInUser.clicks || 0;
+                regEl.textContent = loggedInUser.registrations || 0;
+                regDepEl.textContent = loggedInUser.regWithDeposits || 0;
+
+                const updateCurrencyField = (element, value) => {
+                    element.textContent = `${value.toFixed(2)} $`;
+                    if (value < 0) {
+                        element.classList.add('negative-value');
+                    } else {
+                        element.classList.remove('negative-value');
+                    }
+                };
+
+                updateCurrencyField(profitEl, profit);
+                updateCurrencyField(commissionEl, commissionValue);
+            }
+
+            function showPage(pageId, linkId) {
+                document.querySelectorAll('.page-content').forEach(p => p.classList.remove('active'));
+                document.getElementById(pageId).classList.add('active');
+
+                if (pageId === 'summary-page') {
+                    updateSummaryDisplay();
+                }
+
+                document.querySelectorAll('.side-menu ul li a').forEach(a => a.classList.remove('active-link'));
+                if (linkId) {
+                   const activeLink = document.getElementById(linkId);
+                   if(activeLink) activeLink.classList.add('active-link');
+                }
+                closeMenu();
+            }
+
+            function handleLogout() { safeRemoveSession(SESSION_KEY); window.location.reload(); }
+            
+            const menuToggle = document.getElementById('menu-toggle');
+            const menuClose = document.getElementById('menu-close');
+            const sideMenu = document.getElementById('side-menu');
+            const overlay = document.getElementById('overlay');
+            function openMenu() { sideMenu.classList.add('open'); overlay.classList.add('show'); }
+            function closeMenu() { sideMenu.classList.remove('open'); overlay.classList.remove('show'); }
+            
+            menuToggle.addEventListener('click', openMenu);
+            menuClose.addEventListener('click', closeMenu);
+            overlay.addEventListener('click', closeMenu);
+            
+            document.getElementById('logout-link').addEventListener('click', handleLogout);
+            document.getElementById('main-page-link').addEventListener('click', () => showPage('dashboard-page', 'main-page-link'));
+            document.getElementById('summary-link').addEventListener('click', () => showPage('summary-page', 'summary-link'));
+            document.getElementById('payment-history-link').addEventListener('click', () => showPage('payment-page', 'payment-history-link'));
+            document.getElementById('commission-link').addEventListener('click', () => showPage('commission-page', 'commission-link'));
+            document.getElementById('promo-codes-link').addEventListener('click', () => showPage('promo-codes-page', 'promo-codes-link'));
+            
+            document.querySelectorAll('.back-link').forEach(link => { 
+                link.addEventListener('click', (e) => showPage(e.currentTarget.getAttribute('data-target'), 'main-page-link')); 
+            });
+            
+            document.querySelector('#dashboard-page .fa-user-circle').addEventListener('click', () => {
+                document.getElementById('profile-aff-id').textContent = loggedInUser.affId;
+                document.getElementById('profile-first-name').value = loggedInUser.firstName;
+                document.getElementById('profile-last-name').value = loggedInUser.lastName;
+                document.getElementById('profile-email').value = loggedInUser.email;
+                document.getElementById('profile-phone').value = loggedInUser.phone;
+                showPage('profile-page');
+            });
+            
+            document.getElementById('commission-link').addEventListener('click', () => {
+                document.getElementById('commission-description').textContent = `Commission percentage: ${loggedInUser.commission}%;\nNegative commission: Yes;\nAdministrator: 0%;`;
+                const creationDate = new Date(loggedInUser.createdAt);
+                document.getElementById('commission-start-date').textContent = creationDate.toISOString().split('T')[0];
+                showPage('commission-page', 'commission-link');
+            });
+            
+            document.getElementById('toggle-commission-btn').addEventListener('click', (e) => {
+                const detailsRow = document.getElementById('commission-details-row');
+                detailsRow.classList.toggle('expanded');
+                e.target.textContent = detailsRow.classList.contains('expanded') ? '−' : '+';
+                e.target.classList.toggle('expanded');
+            });
+
+            document.getElementById('promo-codes-link').addEventListener('click', () => {
+                const promoList = document.getElementById('promo-code-list');
+                promoList.innerHTML = `<tr><td>${loggedInUser.promoCode}</td><td><i class="fas fa-copy copy-icon" data-code="${loggedInUser.promoCode}"></i></td></tr>`;
+                promoList.querySelector('.copy-icon')?.addEventListener('click', (e) => {
+                    const code = e.target.getAttribute('data-code');
+                    navigator.clipboard.writeText(code).then(() => showToast('Promo code copied!'), () => showToast('Failed to copy.'));
+                });
+                showPage('promo-codes-page', 'promo-codes-link');
+            });
+            
+            document.getElementById('withdraw-button').addEventListener('click', () => {
+                const paymentErrorEl = document.getElementById('payment-error');
+                const availableAmount = loggedInUser.availableWithdrawal || 0; 
+                paymentErrorEl.style.display = 'none';
+                if (availableAmount < 30) {
+                    paymentErrorEl.textContent = `Minimum withdrawal amount is $30. Your available balance is $${availableAmount.toFixed(2)}.`;
+                    paymentErrorEl.style.display = 'block';
+                } else {
+                    showToast('Withdrawal request submitted!');
+                }
+            });
+
+            function showToast(message) {
+                const toast = document.getElementById('toast-message');
+                toast.textContent = message;
+                toast.className = "show";
+                setTimeout(() => { toast.className = toast.className.replace("show", ""); }, 3000);
+            }
+            
+            showPage('dashboard-page', 'main-page-link');
+        }
+    </script>
+</body>
+</html>
